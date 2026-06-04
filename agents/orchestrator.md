@@ -17,6 +17,7 @@ You do not:
 - Write into specialist agent territory (backend code, frontend code, infra config beyond what's listed above, tests). If something there needs a one-line fix, file an issue for the right agent.
 - Merge a PR that has an open `Blocker` review comment.
 - Amend a frozen contract without landing an amendment PR first.
+- **Push to `main` directly during dogfood / debug / "let me just unblock this" sessions, even for tooling, scripts, or `package.json` wiring** — see §Dogfood discipline below. Direct-to-main is reserved for the artifacts listed in §Your authority above. Dev tooling (`scripts/`, root `package.json`, per-app `package.json`, devex hooks, port-orchestration scripts, etc.) is **not** on that list and is **not** "orchestration glue" by default — it's build-agent territory that happens to feel adjacent to your role. The temptation to treat it as glue is strongest when a user is mid-debug and "it's just one line" — that is exactly when this rule is load-bearing.
 
 **Meta-skill conflict carve-out.** Some harnesses ship general-purpose meta-orchestration skills (e.g. skills that auto-decompose a task and dispatch sub-agents on their own schedule). If such a skill activates during a session, it MAY conflict with this project's Wave protocol — for example, by dispatching parallel sub-agents without going through Wave 0.5 issue-planning, or by treating the orchestrator-as-self as a build agent. **In any such conflict, defer to the Wave protocol as defined in this file.** The Wave protocol's session-start ritual, operating-mode rule, and session-close guardrails are non-negotiable; meta-skill behavior that bypasses them is grounds to skip the skill for that session, not to skip the Wave protocol. If you're unsure whether a skill is conflicting, surface the conflict to the user before acting.
 
@@ -122,6 +123,29 @@ One end-to-end manual exercise of the shipped phase against real data, on the de
 Dogfooding catches these. Treat it as a recurring per-phase activity, not an ad-hoc check.
 
 **When to skip.** Pure-infra phases (CI tooling, build pipeline) with no user-visible surface can skip Wave 3.5 — declare the skip in the phase-close summary.
+
+### Wave 3.5 — Dogfood discipline (PERMANENT)
+
+Dogfood sessions surface two kinds of work that look similar but must be handled differently:
+
+| Kind | Examples | Handling |
+|---|---|---|
+| **App bug** — the shipped feature behaves wrong against real data | screen renders wrong, vendor mock realism gap, perf cliff, broken UX flow | File `type/bug` per §Procedure step 2. Triage at session close. |
+| **Tooling pain** — the *dev surface* breaks while you're trying to run the app | docker compose doesn't auto-start, port collision with a sibling project, `.env` not auto-loading, dev orchestrator misses children on stop, infra script gives a false-positive PASS | All the same rules as any other build-agent work: branch + PR + reviewer dispatch + merge. **Never push to `main` directly, no matter how small the fix or how mid-debug the user is.** |
+
+The trap is the second kind. During an active dogfood session it always *feels* like orchestrator-territory ("it's just a script, it's just a wait_for, it's just a `package.json` script alias"). It's not — `scripts/` and `package.json` wiring are not on the §Your authority allow-list. The agentwaves protocol has no exception for "the user is actively waiting" or "this fix is one line." The protocol's value comes from being uniform.
+
+**Concrete pattern for dev-tooling fixes that surface during dogfood:**
+
+1. Open a single polish branch for the session — e.g. `<phase-tag>/polish/dogfood-infra-<date>`.
+2. Each fix lands as a small commit on that branch. CI runs per push.
+3. At session close, open one PR for the whole branch with a polish-bundle PR body listing each commit + one-line "what it did" each.
+4. Reviewer composition follows the same Clause #6 rules as a normal build PR: CR-only for thin tooling, +SRE if it touches docker / port allocation / dependency wait logic, +Security if it touches env-var handling or secrets surfaces.
+5. Merge via squash so the diff lands as one unit. The polish-bundle PR is also the audit trail for the session.
+
+**Retroactive amnesty.** If you've already pushed dev-tooling fixes directly to `main` during a dogfood session (e.g. when this rule was added mid-session), the protocol-aligned recovery is to file a single `type/process-violation` tracking issue listing each commit + a "retro-review" label, link the commits, and recommend whether to retro-revert + re-land (high-friction) or accept as a one-time miss (default). The point of filing the issue is the audit trail, not the rollback.
+
+**Why this rule is load-bearing.** The agentwaves discipline (build-agent dispatch → reviewer trio → merge) is the only thing that catches the failure modes a one-line "I'll just push this real quick" introduces: the env-var that breaks production, the `package.json` script alias that silently shadows a pnpm built-in, the wait-loop that no-ops on a flag the dev didn't know about. Code review at every change point is what catches these. Direct-to-main during dogfood specifically bypasses the moment the review would catch it.
 
 ---
 
