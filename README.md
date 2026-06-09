@@ -89,7 +89,7 @@ Then in a fresh Claude Code conversation in your project's directory:
 
 | Variable | Prefix | Default | Effect |
 |---|---|---|---|
-| `AW_CI_QUOTA_CONSTRAINED` | `AW_*` (protocol-wide) | unset | When `1`, activates the [CI-quota-constrained mode](dispatch-templates/ci-quota-constrained-mode.md) (skip-CI-on-every-commit + admin-merge + label-gate expensive jobs) |
+| `AW_CI_QUOTA_CONSTRAINED` | `AW_*` (protocol-wide) | unset | When `1`, activates the [CI-quota-constrained mode](dispatch-templates/ci-quota-constrained-mode.md) (skip-CI-on-every-commit + admin-merge + label-gate expensive jobs). **Reactive recovery; rarely needed if [Clause #9 — CI workflow hygiene](dispatch-templates/clause-9-ci-workflow-hygiene.md) is applied to every workflow as the mandatory prevention.** |
 | `GUARDRAIL_CC_SESSION_GATE` | `GUARDRAIL_*` (guardrails-script) | `99999` (off) | Minimum session number from which the `cc_session_id` invariant is enforced |
 
 `AW_*` is for cross-protocol knobs; `GUARDRAIL_*` is for guardrails-script-specific gates. Add new knobs to whichever scope they belong to.
