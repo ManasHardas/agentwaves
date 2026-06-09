@@ -384,6 +384,72 @@ check_issue_closes() {
 }
 check_issue_closes
 
+# 18. main CI green at session-close (#235 — guardrails-script gap)
+#     Reads origin/main HEAD's check-runs via `gh api`. WARN by default;
+#     escalates to BLOCKER via GUARDRAIL_MAIN_CI_GATE=<min_session>. Special
+#     cases: (a) all runs failed in <10s = INFO "billing-blocked" (don't
+#     conflate with a real red); (b) no runs yet = INFO; (c) any non-success
+#     conclusion = WARN/FAIL per the gate.
+check_main_ci_green() {
+  local gate="${GUARDRAIL_MAIN_CI_GATE:-99999}"
+  if ! command -v gh >/dev/null 2>&1; then
+    info "18. main CI — gh CLI not available; skipping"
+    return
+  fi
+  local sha
+  sha=$(git rev-parse origin/main 2>/dev/null || true)
+  if [[ -z "$sha" ]]; then
+    info "18. main CI — origin/main not resolvable; skipping"
+    return
+  fi
+  local repo
+  repo=$(gh repo view --json owner,name --jq '.owner.login + "/" + .name' 2>/dev/null || true)
+  if [[ -z "$repo" ]]; then
+    info "18. main CI — gh repo view failed; skipping"
+    return
+  fi
+  # Fetch check-runs for origin/main HEAD. --paginate handles >100 runs.
+  local raw
+  raw=$(gh api "repos/${repo}/commits/${sha}/check-runs" --paginate 2>/dev/null || true)
+  if [[ -z "$raw" ]]; then
+    info "18. main CI — no check-runs returned for ${sha:0:7}"
+    return
+  fi
+  local total_runs failure_runs success_runs neutral_runs sub_10s_failures
+  total_runs=$(echo "$raw" | jq -s '[.[] | .check_runs[]] | length' 2>/dev/null || echo 0)
+  failure_runs=$(echo "$raw" | jq -s '[.[] | .check_runs[] | select(.conclusion=="failure")] | length' 2>/dev/null || echo 0)
+  success_runs=$(echo "$raw" | jq -s '[.[] | .check_runs[] | select(.conclusion=="success")] | length' 2>/dev/null || echo 0)
+  neutral_runs=$(echo "$raw" | jq -s '[.[] | .check_runs[] | select(.conclusion=="neutral" or .conclusion=="skipped")] | length' 2>/dev/null || echo 0)
+  # Sub-10s failures = billing-blocked signature (job exited before any
+  # actual work — GitHub's "spending limit hit" annotation produces this
+  # exact shape). Distinct from a real red CI signal.
+  sub_10s_failures=$(echo "$raw" | jq -s '[.[] | .check_runs[]
+    | select(.conclusion=="failure" and .started_at != null and .completed_at != null
+        and ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) < 10)] | length' 2>/dev/null || echo 0)
+  if [[ "$total_runs" -eq 0 ]]; then
+    info "18. main CI — no check-runs at ${sha:0:7}"
+    return
+  fi
+  if [[ "$failure_runs" -eq 0 ]]; then
+    ok "18. main CI — ${success_runs}/${total_runs} runs green at ${sha:0:7} (${neutral_runs} neutral/skipped)"
+    return
+  fi
+  if [[ "$sub_10s_failures" -gt 0 && "$sub_10s_failures" -eq "$failure_runs" ]]; then
+    info "18. main CI — ${failure_runs}/${total_runs} runs failed in <10s at ${sha:0:7} (likely billing-block; check Actions billing)"
+    return
+  fi
+  local failed_names
+  failed_names=$(echo "$raw" | jq -rs '[.[] | .check_runs[] | select(.conclusion=="failure") | .name] | unique | join(",")' 2>/dev/null || echo "")
+  if [[ "$SESSION" -ge "$gate" ]]; then
+    fail "18. main CI — ${failure_runs}/${total_runs} red at ${sha:0:7}: ${failed_names}"
+    detail "GUARDRAIL_MAIN_CI_GATE=${gate} active; close paused until main CI is green or runs are sub-10s billing-block"
+  else
+    warn "18. main CI — ${failure_runs}/${total_runs} red at ${sha:0:7}: ${failed_names}"
+    detail "set GUARDRAIL_MAIN_CI_GATE=<min_session> to escalate to BLOCKER from session N"
+  fi
+}
+check_main_ci_green
+
 # 13. Phase tracking issue mention (informational; only enforced at phase ship)
 check_phase_tracking_mention() {
   local close_subject

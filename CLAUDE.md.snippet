@@ -43,6 +43,8 @@ Only relevant if you use these skills. Skip if your harness doesn't ship them.
 Two env-var prefixes are recognized:
 
 - **`AW_*`** — protocol-wide knobs that change orchestration behavior (e.g. `AW_CI_QUOTA_CONSTRAINED=1` activates the CI-quota-constrained operating sub-mode).
-- **`GUARDRAIL_*`** — knobs specific to `scripts/check-session-close-guardrails.sh` (e.g. `GUARDRAIL_CC_SESSION_GATE=<N>` enables the cc_session_id invariant from session N).
+- **`GUARDRAIL_*`** — knobs specific to `scripts/check-session-close-guardrails.sh`:
+  - `GUARDRAIL_CC_SESSION_GATE=<N>` enables the cc_session_id invariant (check #7) from session N.
+  - `GUARDRAIL_MAIN_CI_GATE=<N>` escalates check #18 (main CI green at session-close) from WARN to BLOCKER starting at session N. Default: WARN-only; sub-10s failures auto-classified as INFO (likely billing-block, not a real red).
 
 See `.orchestrator/README.md` §Environment variables for the full table.
