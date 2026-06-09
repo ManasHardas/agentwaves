@@ -9,6 +9,7 @@ Permanent clauses that orchestrator MUST include verbatim in every build-agent d
 | `hard-constraint-verification-environment.md` | Verify on host or `docker compose run --rm`; never `docker cp`/`docker exec` to mutate running containers | Image-built artifact mutations that don't survive image rebuild; verification-via-running-container that misses real bugs |
 | `close-keyword-convention.md` | `Closes #N` on its own line; one per line for bundled PRs; no close-keywords in narrative prose; no spurious `(#N)` in PR titles | GitHub auto-close keyword fails to match bundled syntax (leaves issues stale-open) or fires *spuriously* on narrative `fixes #N` / title `(#N)` references |
 | `ci-quota-constrained-mode.md` (env-var-gated) | When `AW_CI_QUOTA_CONSTRAINED=1`: `[skip ci]` on every commit + admin-merge + label-gate expensive jobs | Exhausting CI minutes mid-session via 5–10× CI runs per draft PR; opaque "all workflows failing in <10s" billing-blocked state |
+| `clause-9-ci-workflow-hygiene.md` (MANDATORY) | Every `.github/workflows/*.yml` MUST include `paths-ignore` (docs/plans/orchestrator), `concurrency.cancel-in-progress`, draft-PR gate on heavy jobs, and main-push scope restricted to a cheap canary | CI-minute exhaustion from doc-only re-runs + cancellable iteration runs + draft-PR full-suite firing + redundant heavy main-push re-verification of the same diff |
 
 ## How to compose into a dispatch brief
 

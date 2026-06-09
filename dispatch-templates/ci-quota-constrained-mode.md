@@ -27,15 +27,21 @@ If none apply, do not activate — full per-push CI is the default discipline.
 >
 > When the budget constraint lifts, unset `AW_CI_QUOTA_CONSTRAINED` and resume per-push CI.
 
-## Durable mitigation (land once, then deactivate the mode)
+## Durable mitigation — the mandatory clause
 
-If `AW_CI_QUOTA_CONSTRAINED=1` is recurring across many sessions, that's a signal to land a durable change in your CI workflow rather than work around it indefinitely:
+The durable mitigation is now the **mandatory** `clause-9-ci-workflow-hygiene.md` clause. Every project under the agentwaves protocol MUST apply its four rules to every workflow:
 
-1. **Split CI workflows.** Cheap-fast checks (lint, type-check, unit tests) run on every push. Expensive checks (E2E, integration, image builds) gate behind a `run-<job>` label.
-2. **Add path filters** so workflows skip when only docs / non-code paths change.
-3. **Cache aggressively.** Most CI minute burn on repeat runs comes from cold-state setup (dependency install, image build). Cache the install + intermediate builds.
+1. `paths-ignore` for docs / plans / orchestrator paths on both `pull_request` and `push` triggers.
+2. `concurrency` block with `cancel-in-progress: true`.
+3. Draft-PR gate on jobs whose typical run cost is > 3 min.
+4. Heavy workflows are `pull_request`-only; only a cheap canary (lint OR typecheck OR unit) runs on the `main`-push event.
 
-Once the durable mitigation is in, the env var should no longer need to be set as the default behavior.
+Plus the prior recommendations that remain advisory rather than mandatory (they vary by project):
+
+- **Cache aggressively.** Most CI minute burn on repeat runs comes from cold-state setup (dependency install, image build). Cache the install + intermediate builds.
+- **Label-gate ultra-expensive jobs.** For jobs that even the draft-PR gate doesn't relieve (e.g. multi-hour matrix builds, GPU-bound tests), add a `if: contains(github.event.pull_request.labels.*.name, 'run-<job>')` gate so the job only runs when explicitly requested via PR label.
+
+With clause #9 applied, recurring `AW_CI_QUOTA_CONSTRAINED=1` activation is unexpected — if it happens, audit your workflows against clause #9 to find the gap.
 
 ## Why permanent (when active)
 
