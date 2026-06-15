@@ -10,10 +10,18 @@ Permanent clauses that orchestrator MUST include verbatim in every build-agent d
 | `close-keyword-convention.md` | `Closes #N` on its own line; one per line for bundled PRs; no close-keywords in narrative prose; no spurious `(#N)` in PR titles | GitHub auto-close keyword fails to match bundled syntax (leaves issues stale-open) or fires *spuriously* on narrative `fixes #N` / title `(#N)` references |
 | `ci-quota-constrained-mode.md` (env-var-gated) | When `AW_CI_QUOTA_CONSTRAINED=1`: `[skip ci]` on every commit + admin-merge + label-gate expensive jobs | Exhausting CI minutes mid-session via 5–10× CI runs per draft PR; opaque "all workflows failing in <10s" billing-blocked state |
 | `clause-9-ci-workflow-hygiene.md` (MANDATORY) | Every `.github/workflows/*.yml` MUST include `paths-ignore` (docs/plans/orchestrator), `concurrency.cancel-in-progress`, draft-PR gate on heavy jobs, and main-push scope restricted to a cheap canary | CI-minute exhaustion from doc-only re-runs + cancellable iteration runs + draft-PR full-suite firing + redundant heavy main-push re-verification of the same diff |
+| `clause-10-throughput-maximization.md` (orchestrator-side, applied by default once anchors stable n≥3) | Apply 3 throughput levers by default: (1) parallel build dispatches via single message with multiple Agent tool_use blocks on disjoint T-X file-lock units, fan-out 3-4; (2) Wave-boundary compression — combine Wave 0 + 0 step 2 + 0.5 + first Wave 1 slots same session; (3) sibling-shape bundling of 2-3 issues per dispatch within class anchor | Wasted session-start ritual overhead (~150-200k/session) + unused budget headroom (700-900k/session) when running serial-by-default once anchors stable; calendar-time waste when phase-boundary splits across 3 sessions for no parallel-work benefit |
+
+## Clause-application surfaces
+
+Clauses split into two surfaces:
+
+1. **Build-agent dispatch briefs (clauses #3, #6, HARD CONSTRAINT, close-keyword, #9).** Pasted verbatim into the prompt the orchestrator sends to a build agent. The build agent reads and acts on the clause body during its dispatch.
+2. **Orchestrator-side dispatch shape (clause #10).** Consulted by the orchestrator at dispatch-decision time (which agents to dispatch, in what fan-out shape, in which session boundary). NOT pasted into the per-agent brief — these clauses govern the orchestrator's own behavior.
 
 ## How to compose into a dispatch brief
 
-Inside the orchestrator's dispatch prompt template (`agents/orchestrator.md` §Wave 1 Agent dispatch template), insert each clause's body verbatim. Don't paraphrase. The clauses are calibrated to what the build agent will read and act on; paraphrase risks losing the specificity that makes the clause useful.
+Inside the orchestrator's dispatch prompt template (`agents/orchestrator.md` §Wave 1 Agent dispatch template), insert each build-side clause's body verbatim. Don't paraphrase. The clauses are calibrated to what the build agent will read and act on; paraphrase risks losing the specificity that makes the clause useful.
 
 Example dispatch-brief skeleton:
 

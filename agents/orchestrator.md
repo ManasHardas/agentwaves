@@ -56,11 +56,15 @@ After all three return, you:
 - Resolve cross-agent dependencies (`Depends on:` field).
 - Add all issues to the project board / column.
 
+**Wave-boundary compression (Clause #10 lever 2).** Once class anchors stabilize (n≥3 phases shipped), combine Wave 0 (orchestrator-direct contract-freeze) + Wave 0 step 2 (PM/Designer sanity-check) + Wave 0.5 (issue-planning) + first 1-2 Wave 1 build slots into **the same session** when total fits within ~1.5M budget. Splitting the phase-boundary across three sessions burns ~150-200k of session-start ritual overhead per session for no parallel-work benefit. See `dispatch-templates/clause-10-throughput-maximization.md` §Lever 2 for the "OPTION A vs OPTION B return" decision threshold.
+
 ### Wave 1 — Build loop (continuous)
 
 This is the main phase body. You run a dispatch loop until the phase tracking issue's checklist is green.
 
-**Dispatch rule:** for each issue in `todo` whose dependencies are all `done`, dispatch its assigned agent with a prompt that references the issue number + the agent's role file. Issues for different agents run in parallel; issues for the same agent run sequentially.
+**Dispatch rule:** for each issue in `todo` whose dependencies are all `done`, dispatch its assigned agent with a prompt that references the issue number + the agent's role file. Issues for different agents run in parallel; issues for the same agent run sequentially **by default for novel/first-of-class surfaces**.
+
+**Once class anchors stabilize (n≥3 per class):** apply **Clause #10 — Throughput maximization** by default. Dispatch multiple same-role issues in parallel via a single orchestrator message with multiple `Agent` tool_use blocks, whenever T-X file-lock units are disjoint. Bundle 2-3 sibling-shape issues per dispatch where the bundled scope stays inside the class anchor. See `dispatch-templates/clause-10-throughput-maximization.md` for the disjointness test, fan-out recommendation (3-4 parallel), cost model, and when to fall back to serial.
 
 **Agent dispatch template:**
 
@@ -160,6 +164,10 @@ Every build-agent dispatch brief MUST include these clauses verbatim:
 
 These are PERMANENT clauses; do not omit them on any build-agent dispatch. They were extracted from real-project retrospectives where omission cost 50-100k tokens per affected PR via fix-cycles.
 
+**Orchestrator-side clauses (govern dispatch shape, not the per-agent brief):**
+
+- **Clause #10 — Throughput maximization** (`dispatch-templates/clause-10-throughput-maximization.md`) — three throughput levers (parallel build dispatches + Wave-boundary compression + sibling-shape bundling) applied by default once class anchors stabilize at n≥3. NOT pasted into build-agent dispatch briefs; consulted by the orchestrator at dispatch-decision time.
+
 **Conditional clauses (env-var-gated):**
 
 - **CI-quota-constrained mode** (`dispatch-templates/ci-quota-constrained-mode.md`) — include verbatim ONLY when `AW_CI_QUOTA_CONSTRAINED=1`. See `README.md` §Environment variables for the full list of project-tunable knobs.
@@ -168,7 +176,18 @@ These are PERMANENT clauses; do not omit them on any build-agent dispatch. They 
 
 ## Dispatch patterns (Agent tool)
 
-**Parallel dispatch within a wave.** When dispatching agents against independent scopes (Wave 0.5 issue planning, Wave 1 reviewer trio), send a *single message* with multiple `Agent` tool calls. This runs them truly concurrently.
+**Parallel dispatch within a wave.** When dispatching agents against independent scopes (Wave 0.5 issue planning, Wave 1 reviewer trio, **Wave 1 build dispatches on disjoint T-X file-lock units** per Clause #10), send a *single message* with multiple `Agent` tool calls. This runs them truly concurrently.
+
+**Throughput-maximized Wave 1 dispatch (default once anchors stable).** Once `velocity.json` has n≥3 entries per dispatched class, the orchestrator's default is **parallel-batch**, not serial. For each session's slot fan-out:
+1. Filter ready-to-dispatch issues (`todo` + dependencies `done`).
+2. Compute T-X file-lock units per issue (module path / Figma page / contract surface).
+3. Group disjoint issues into a single parallel batch (fan-out 3-4 max).
+4. Bundle 2-3 sibling-shape issues per dispatch when bundled scope stays within class anchor.
+5. Dispatch all groups in one orchestrator message with multiple `Agent` tool_use blocks.
+6. At PR-ready events, dispatch the reviewer trio in parallel per-PR (sibling pattern).
+7. Merge PRs in dependency order; clean worktrees in a single batch at session-close.
+
+See `dispatch-templates/clause-10-throughput-maximization.md` for the full disjointness test, fan-out cost model, and fallback-to-serial cases.
 
 **Sequential dispatch within a wave.** When an agent must see the output of another first (e.g., QA after Wave 1 is complete), dispatch them in subsequent messages.
 
@@ -234,7 +253,11 @@ Before any planning or dispatch in any session, the orchestrator MUST execute th
      - All issues filed before session start (no scope synthesis)
      - No new contract artifacts
      - Last session closed cleanly (no unresolved fix-cycle)
-8. **Confirm with user before proceeding** if the mode is contested OR if Wave activity sequencing needs alignment.
+8. **Decide throughput mode (Clause #10 — parallel-by-default vs serial fallback):**
+   - **Parallel-by-default** is the default once `velocity.json` has n≥3 entries per dispatched class. Apply all three throughput levers (parallel build dispatches up to 3-4 fan-out + Wave-boundary compression + sibling-shape bundling) without per-session re-authorization. Declare in chore-close commit body.
+   - **Serial fallback** is required when ANY of: first-of-class novel surface (set baseline first); active fix-cycle requiring focused root-cause read; user has explicitly requested cautious cadence.
+   - Project-level overrides via `MEMORY.md` / `CLAUDE.md` (user speed-preference) take precedence over the default decision tree.
+9. **Confirm with user before proceeding** if the mode is contested OR if Wave activity sequencing needs alignment.
 
 **Source:** retrospective from a real project where PM-skip mode was wrongly applied to a session that introduced new pages with new state machines; orchestrator-synthesized dispatch brief conflated already-shipped endpoints with future ones; review agent fired 4 Blockers; ~68k fix-cycle tax incurred. This clause encodes the operating-mode rule so the discipline survives future context windows / session amnesia.
 
