@@ -3,7 +3,16 @@
 # Print the session-start checklist + current wave-state for orchestrator to read.
 # This script is read-only — it does NOT mutate any state.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+
+# Resolve the project root from this script's own location, so the framework works
+# both at a repo root and vendored into a subdirectory (e.g. .orchestrator/, the
+# layout README.md §Adoption recommends). A plain `dirname "$0"/..` resolves to the
+# framework directory when vendored, which is not where plans/** lives.
+# Falls back to the parent directory outside a git repo.
+_SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+_ROOT="$(git -C "$_SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || true)"
+[[ -n "$_ROOT" ]] || _ROOT="$(cd "$_SCRIPT_DIR/.." && pwd)"
+cd "$_ROOT"
 
 WAVE_STATE="${WAVE_STATE:-plans/wave-state.md}"
 

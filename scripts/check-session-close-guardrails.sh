@@ -24,7 +24,17 @@
 # scripts/session-close.sh (which prints WHAT to do; this verifies it was done).
 
 set -euo pipefail
-cd "$(dirname "$0")/.."
+
+# Resolve the project root from this script's own location, so the framework works
+# both at a repo root and vendored into a subdirectory (e.g. .orchestrator/, the
+# layout README.md §Adoption recommends). A plain `dirname "$0"/..` resolves to the
+# framework directory when vendored — every plans/** path below would miss, and the
+# git invariant checks would run against the wrong tree.
+# Falls back to the parent directory outside a git repo.
+_SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+_ROOT="$(git -C "$_SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || true)"
+[[ -n "$_ROOT" ]] || _ROOT="$(cd "$_SCRIPT_DIR/.." && pwd)"
+cd "$_ROOT"
 
 # ---------- args ----------
 SESSION=""
