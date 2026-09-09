@@ -75,6 +75,10 @@ If you're solo and shipping a single feature, Superpowers is the right tool. If 
 
 ---
 
+## Lean mode (Clause #12)
+
+The full protocol is correct but expensive: on its first real build session it spent ~6M tokens on 8 PRs, mostly on reviewer ceremony and fix-cycle rounds. [Clause #12](dispatch-templates/clause-12-lean-mode.md) is a permanent operator directive that keeps the discipline (contracts, tests in the first commit, reviews) and removes the ceremony: one reviewer per PR, one fix-cycle, Blockers-only reviews, five-line issues, no side quests. Apply it to every dispatch.
+
 ## Adoption
 
 Three steps:
