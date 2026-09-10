@@ -79,6 +79,10 @@ If you're solo and shipping a single feature, Superpowers is the right tool. If 
 
 The full protocol is correct but expensive: on its first real build session it spent ~6M tokens on 8 PRs, mostly on reviewer ceremony and fix-cycle rounds. [Clause #12](dispatch-templates/clause-12-lean-mode.md) is a permanent operator directive that keeps the discipline (contracts, tests in the first commit, reviews) and removes the ceremony: one reviewer per PR, one fix-cycle, Blockers-only reviews, five-line issues, no side quests. Apply it to every dispatch.
 
+## Prototype mode (Clause #13)
+
+The full protocol and even Lean mode are too slow for quick prototyping: every PR pays a review round, and dependency chains serialize them. [Clause #13](dispatch-templates/clause-13-prototype-mode.md) is the other gear: one agent per sub-phase end to end, no review, the orchestrator verifies by running the product and writes the next brief from what it saw. Contracts still freeze first and tests still land with the code. Never for credential surfaces. Pick the mode per phase, and say which in the brief.
+
 ## Adoption
 
 Three steps:
